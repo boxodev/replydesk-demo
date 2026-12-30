@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ReplyDesk · Interactive demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172338;font:15px/1.55 "Segoe UI",system-ui,sans-serif;--a:#6842c4}main{max-width:1100px;margin:auto;padding:0 4% 32px}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:25px 0;border-bottom:1px solid #dce1e9}strong{font-size:19px;letter-spacing:-.6px}strong i{display:inline-grid;place-items:center;border-radius:11px;width:38px;height:38px;background:var(--a);color:white;font-style:normal;margin-right:10px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.05em;margin:32px 0 10px}h2{font-size:22px;margin:0;letter-spacing:-.6px}
+p,small,footer{color:#52637b}p{margin:0 0 24px}small,footer{font-size:13px}button,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #d5dce6;border-radius:10px;padding:10px 14px;max-width:100%}button,select{cursor:pointer}button{font-weight:600;font-size:14px}button:hover{border-color:var(--a)}button:disabled{opacity:.5;cursor:default}
+section{display:grid;grid-template-columns:38% 1fr;border:1px solid #dde2eb;box-shadow:0 8px 32px #182b4510;background:white;border-radius:18px;overflow:hidden}
+aside{background:#fafbfd;border-right:1px solid #e1e6ef;padding:15px}article{padding:clamp(20px,3vw,36px);min-width:0}aside button{display:block;text-align:left;width:100%;background:transparent;border-color:transparent;margin:3px 0;padding:14px}aside button[aria-pressed=true]{background:white;border-color:var(--a);box-shadow:0 3px 10px #1431500e}aside small{font-weight:400;display:block;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+label,.cap{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#596882;display:block;margin:14px 0 7px}aside .cap{margin:7px 14px 14px}span{color:var(--a)}.pill{background:color-mix(in srgb,var(--a) 9%,white);padding:5px 11px;border-radius:20px;font-size:12px;font-weight:650}
+blockquote{margin:20px 0;font-size:17px;line-height:1.55}textarea{width:100%;resize:vertical;min-height:142px;display:block}select{width:100%}.primary{background:var(--a);color:white;border-color:var(--a)}.actions{margin-top:18px}.note{padding:13px 16px;background:#f3f6fa;border-radius:9px;font-size:14px;margin-top:18px}footer{margin-top:22px}.stars{color:#ae6500;letter-spacing:2px}output{font-size:13px;color:var(--a);font-weight:600}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #eca836}
+@media(max-width:700px){section{grid-template-columns:1fr}aside{border:0;border-bottom:1px solid #ddd}aside button{padding:9px 12px;margin:0}aside small{margin:0}header{padding:16px 0}h1{margin-top:22px}strong{font-size:17px}}
+</style>
+<main>
+<header><strong><i>R</i>ReplyDesk</strong><div class="line"><span class="pill">Interactive demo</span><button onclick="location.reload()">Reset</button></div></header>
+<h1>Review inbox</h1><p>Choose a review, see how it’s routed, then edit and approve a sample reply. Nothing is sent.</p>
+<section><aside><div class="cap" id="count"></div><nav id="items" aria-label="Sample queue"></nav></aside><article id="detail"></article></section>
+<footer><b>Bokhodir Jumakulov</b> Sample data only · Runs locally · Reset to start over</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let current = 0;
+function pick(i){current=i;draw()}
+// Fixed sample replies stand in for the private app's model calls.
+const reviews = [
+  ['Mila K.',2,'We waited 35 minutes for breakfast and no one told us there was a delay.','Mila, I’m sorry you waited 35 minutes without an update. We should have kept you informed. Could you contact the café with the time of your visit so we can follow up with the breakfast team?'],
+  ['Ari J.',5,'The staff checked every ingredient for my allergy. Thank you!','Ari, thank you for sharing this. We’re glad the team took time to check the ingredients with you. If you have any further questions, please contact the café directly.'],
+  ['Sam R.',3,'Great pastries. The coffee was lukewarm.','Sam, we’re happy you enjoyed the pastries. I’m sorry the coffee arrived lukewarm. Please let our barista know if this happens again so we can make a fresh cup.'],
+  ['Lin H.',5,'Perfect espresso!','Thanks, Lin! We’re delighted the espresso hit the spot.'],
+  ['Noah P.',5,'The baker brought out a fresh tray of cardamom buns just as we sat down. My kids are still talking about them.','Noah, catching the buns straight from the oven is a treat! We’ll pass your note along to the baker. We hope to see your family again soon.']
+].map(([name,rating,comment,draft])=>({name,rating,comment,draft,approved:false}));
+
+const team={
+  sensitive:['Ada','Sensitive cases','Safety language takes priority over stars. Review the wording personally.'],
+  recovery:['Leo','Service recovery','A low rating calls for an acknowledgement and a concrete next step.'],
+  balanced:['Nora','Mixed feedback','A three-star review needs both the compliment and the concern addressed.'],
+  quick:['Sam','Quick thanks','A short positive comment calls for a brief personal reply.'],
+  delight:['Maya','Guest delight','A detailed positive review deserves a specific detail in return.']
+};
+function route({rating,comment}) {
+  if (/allerg|unsafe|injur|hospital|lawyer/i.test(comment)) return 'sensitive';
+  if (rating<=2) return 'recovery';
+  if (rating===3) return 'balanced';
+  return comment.trim().length<60?'quick':'delight';
+}
+function draw(){
+  const r=reviews[current], [agent,role,why]=team[route(r)];
+  $('count').textContent='Orchard Café · '+reviews.filter(x=>!x.approved).length+' pending';
+  $('items').innerHTML=reviews.map((v,i)=>`<button aria-pressed="${i===current}" onclick="pick(${i})"><div class="line">${v.name}<span class="stars">${v.approved?'✓':'★'.repeat(v.rating)}</span></div><small>${v.comment}</small></button>`).join('');
+  $('detail').innerHTML=`<div class="line"><h2>${r.name}</h2><span class="pill">${agent} · ${role}</span></div>
+  <blockquote>“${r.comment}”</blockquote><div class="note">${why}</div>
+  <label for="reply">Suggested reply · sample draft</label><textarea id="reply" maxlength="900"></textarea>
+  <div class="line actions"><output id="status" aria-live="polite"></output><button class="primary" id="approve"></button></div>`;
+  const editor=$('reply'), action=$('approve');
+  editor.value=r.draft;
+  editor.readOnly=r.approved;
+  function update(){
+    action.disabled=!r.draft.trim();
+    action.textContent=r.approved?'Reopen draft':'Approve reply';
+    $('status').textContent=r.approved?'✓ Approved locally · Nothing posted':r.draft.length+' / 900 characters';
+  }
+  editor.oninput=()=>{r.draft=editor.value;update()};
+  action.onclick=()=>{r.approved=!r.approved;draw()};
+  update();
+}
+draw();
+
+</script>
+</html>
